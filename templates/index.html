@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QQ农场助手</title>
+    <script>if (localStorage.getItem('theme') === 'light') document.documentElement.classList.add('light');</script>
+    <style>
+        :root {
+            --bg: #0f172a; --bg-card: #1e293b; --bg-hover: #334155;
+            --text: #e2e8f0; --text-muted: #94a3b8; --primary: #38bdf8;
+            --success: #4ade80; --danger: #f87171; --warning: #fbbf24;
+            --border: #334155; --radius: 8px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        html.light {
+            --bg: #f1f5f9; --bg-card: #ffffff; --bg-hover: #e2e8f0;
+            --text: #1e293b; --text-muted: #64748b; --primary: #2563eb;
+            --success: #16a34a; --danger: #dc2626; --warning: #d97706;
+            --border: #cbd5e1; --shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .app { display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 220px; background: var(--bg-card); border-right: 1px solid var(--border); padding: 1rem 0; flex-shrink: 0; display: flex; flex-direction: column; }
+        .sidebar nav { flex: 1; }
+        .sidebar-bottom { padding: 0.5rem 0; border-top: 1px solid var(--border); margin-top: 0.5rem; }
+        .theme-toggle-link { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; color: var(--text-muted); text-decoration: none; cursor: pointer; transition: all 0.2s; font-size: 0.9rem; }
+        .theme-toggle-link:hover { background: var(--bg-hover); color: var(--text); }
+        .sidebar h2 { padding: 0 1rem; margin-bottom: 1rem; color: var(--primary); font-size: 1.1rem; }
+        .sidebar nav a { display: block; padding: 0.75rem 1rem; color: var(--text-muted); text-decoration: none; transition: all 0.2s; }
+        .sidebar nav a:hover, .sidebar nav a.active { background: var(--bg-hover); color: var(--text); }
+
+        /* Global account selector */
+        .global-account-selector { margin: 0 0.75rem 0.75rem; padding: 0.5rem 0.6rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; position: relative; transition: border-color 0.2s; }
+        .global-account-selector:hover { border-color: var(--primary); }
+        .account-selector-current { display: flex; align-items: center; gap: 0.5rem; }
+        .account-selector-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; object-fit: cover; }
+        .account-selector-name { font-size: 0.85rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+        .account-selector-status { font-size: 0.7rem; color: var(--text-muted); }
+        .account-selector-arrow { margin-left: auto; color: var(--text-muted); font-size: 0.75rem; flex-shrink: 0; }
+        .account-dropdown { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 50; max-height: 240px; overflow-y: auto; }
+        .account-dropdown-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem; cursor: pointer; transition: background 0.15s; font-size: 0.82rem; }
+        .account-dropdown-item:hover { background: var(--bg-hover); }
+        .account-dropdown-item.selected { background: rgba(56,189,248,0.1); }
+        .account-dropdown-item img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .account-dropdown-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .account-dropdown-item .dot.online { background: var(--success); }
+        .account-dropdown-item .dot.offline { background: var(--text-muted); }
+
+        /* Main content */
+        .main { flex: 1; padding: 1.5rem; overflow-y: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .header h1 { font-size: 1.5rem; }
+
+        /* Cards */
+        .card { background: var(--bg-card); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; border: 1px solid var(--border); }
+        .card h3 { margin-bottom: 0.75rem; color: var(--primary); }
+
+        /* Account list */
+        .account-item { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; border-radius: var(--radius); margin-bottom: 0.5rem; background: var(--bg); }
+        .account-info { flex: 1; }
+        .account-name { font-weight: 600; }
+        .account-meta { font-size: 0.8rem; color: var(--text-muted); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; }
+        .badge-online { background: rgba(74,222,128,0.2); color: var(--success); }
+        .badge-offline { background: rgba(248,113,113,0.2); color: var(--danger); }
+
+        /* Friend items */
+        .friend-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: var(--radius); cursor: pointer; transition: background 0.15s; flex-wrap: wrap; }
+        .friend-item:hover { background: var(--bg); }
+        .friend-item.blacklisted { opacity: 0.5; }
+        .friend-info { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+        .friend-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--border); flex-shrink: 0; object-fit: cover; }
+        .friend-avatar-placeholder { width: 36px; height: 36px; border-radius: 50%; background: var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 0.85rem; }
+        .friend-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+        .friend-status { font-size: 0.75rem; color: var(--text-muted); }
+        .friend-status.has-action { color: var(--success); font-weight: 500; }
+        .friend-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+        .friend-actions .btn { font-size: 0.75rem; padding: 0.2rem 0.5rem; }
+        .btn-steal { background: rgba(59,130,246,0.15); color: #60a5fa; }
+        .btn-steal:hover { background: rgba(59,130,246,0.3); }
+        .btn-water { background: rgba(34,211,238,0.15); color: #22d3ee; }
+        .btn-water:hover { background: rgba(34,211,238,0.3); }
+        .btn-weed { background: rgba(74,222,128,0.15); color: #4ade80; }
+        .btn-weed:hover { background: rgba(74,222,128,0.3); }
+        .btn-bug { background: rgba(251,146,60,0.15); color: #fb923c; }
+        .btn-bug:hover { background: rgba(251,146,60,0.3); }
+        .btn-bad { background: rgba(248,113,113,0.15); color: #f87171; }
+        .btn-bad:hover { background: rgba(248,113,113,0.3); }
+        .btn-blacklist { background: rgba(148,163,184,0.15); color: #94a3b8; }
+        .btn-blacklist:hover { background: rgba(148,163,184,0.3); }
+
+        /* Status grid */
+        .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+        .stat-box { background: var(--bg); padding: 0.75rem; border-radius: var(--radius); text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* Personal page tabs */
+        .personal-tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 1rem; }
+        .personal-tab { padding: 0.6rem 1.2rem; cursor: pointer; color: var(--text-muted); font-size: 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+        .personal-tab:hover { color: var(--text); }
+        .personal-tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+        /* Land grid */
+        .land-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
+        .land-card { background: var(--bg); border-radius: var(--radius); padding: 0.75rem; border: 1px solid var(--border); }
+        .land-card .land-id { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+        .land-card .plant-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; }
+        .land-card .phase { font-size: 0.8rem; margin-bottom: 0.25rem; }
+        .land-card .countdown { font-size: 0.8rem; color: var(--warning); font-variant-numeric: tabular-nums; }
+        .land-card .land-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 0.35rem; }
+        .land-card .tag { font-size: 0.65rem; padding: 1px 6px; border-radius: 4px; }
+        .tag-water { background: rgba(34,211,238,0.15); color: #22d3ee; }
+        .tag-weed { background: rgba(74,222,128,0.15); color: #4ade80; }
+        .tag-bug { background: rgba(251,146,60,0.15); color: #fb923c; }
+        .tag-harvest { background: rgba(59,130,246,0.15); color: #60a5fa; }
+        .tag-dead { background: rgba(248,113,113,0.15); color: #f87171; }
+        .tag-empty { background: rgba(148,163,184,0.1); color: var(--text-muted); }
+        .tag-locked { background: rgba(148,163,184,0.1); color: var(--text-muted); }
+        .phase-mature { color: var(--success); }
+        .phase-growing { color: var(--primary); }
+        .phase-dead { color: var(--danger); }
+
+        /* Bag grid */
+        .bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.6rem; }
+        .bag-item { background: var(--bg); border-radius: var(--radius); padding: 0.6rem; text-align: center; border: 1px solid var(--border); }
+        .bag-item .item-name { font-size: 0.82rem; font-weight: 600; margin-bottom: 2px; }
+        .bag-item .item-count { font-size: 0.9rem; color: var(--primary); font-weight: 700; }
+        .bag-item .item-meta { font-size: 0.7rem; color: var(--text-muted); }
+
+        /* Task list */
+        .task-item { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid rgba(148,163,184,0.15); gap: 0.5rem; }
+        .task-item:last-child { border-bottom: none; }
+        .task-desc { flex: 1; font-size: 0.85rem; }
+        .task-progress { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+        .task-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+        .task-done { background: rgba(74,222,128,0.15); color: var(--success); }
+        .task-pending { background: rgba(56,189,248,0.1); color: var(--primary); }
+        .task-locked { background: rgba(148,163,184,0.1); color: var(--text-muted); }
+
+        /* Buttons */
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: var(--radius); cursor: pointer; font-size: 0.875rem; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.85; }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-success { background: #16a34a; color: white; }
+        .btn-danger { background: #dc2626; color: white; }
+        .btn-sm { padding: 0.35rem 0.75rem; font-size: 0.8rem; }
+
+        /* Logs */
+        .log-container { max-height: 400px; overflow-y: auto; font-family: 'Menlo', 'Consolas', monospace; font-size: 0.8rem; background: var(--bg); border-radius: var(--radius); padding: 0.75rem; }
+        .log-entry { padding: 2px 0; border-bottom: 1px solid rgba(51,65,85,0.5); }
+        .log-time { color: var(--text-muted); }
+        .log-msg { color: var(--text); }
+        .log-tag-error { color: var(--danger); }
+
+        /* Forms */
+        .form-row { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; align-items: center; }
+        .form-row label { min-width: 100px; color: var(--text-muted); font-size: 0.875rem; }
+        .form-row label.toggle { min-width: 44px; }
+        .form-row input:not([type="checkbox"]), .form-row select { flex: 1; padding: 0.5rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); outline: none; }
+        .form-row input:focus, .form-row select:focus { border-color: var(--primary); }
+
+        /* Toggle switch */
+        .toggle { position: relative; width: 44px; min-width: 44px; height: 24px; flex-shrink: 0; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 24px; transition: 0.3s; }
+        .toggle .slider::before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+        .toggle input:checked + .slider { background: var(--primary); }
+        .toggle input:checked + .slider::before { transform: translateX(20px); }
+
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 100; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: var(--bg-card); border-radius: 12px; padding: 1.5rem; width: 90%; max-width: 500px; }
+        .modal h3 { margin-bottom: 1rem; }
+        .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+
+        /* Toast */
+        .toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 200; }
+        .toast { padding: 0.75rem 1rem; border-radius: var(--radius); margin-bottom: 0.5rem; animation: slideIn 0.3s ease; backdrop-filter: blur(10px); color: var(--text); }
+        .toast-success { background: rgba(74,222,128,0.85); border: 1px solid var(--success); color: #052e16; }
+        .toast-error { background: rgba(248,113,113,0.85); border: 1px solid var(--danger); color: #450a0a; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Tab navigation */
+        .tabs { display: flex; gap: 0; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+        .tab { padding: 0.75rem 1.25rem; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="sidebar">
+            <h2>QQ农场助手</h2>
+            <div id="globalAccountSelector" class="global-account-selector" onclick="toggleAccountDropdown(event)">
+                <div class="account-selector-current">
+                    <img id="globalAvatar" class="account-selector-avatar" src="" style="display:none" onerror="this.style.display='none'">
+                    <div>
+                        <div id="globalAccountName" class="account-selector-name">选择账号</div>
+                        <div id="globalAccountStatus" class="account-selector-status"></div>
+                    </div>
+                    <span class="account-selector-arrow">▾</span>
+                </div>
+                <div id="accountDropdown" class="account-dropdown" style="display:none"></div>
+            </div>
+            <nav>
+                <a href="#dashboard" class="active" onclick="showPage('dashboard')">仪表盘</a>
+                <a href="#personal" onclick="showPage('personal')">个人</a>
+                <a href="#accounts" onclick="showPage('accounts')">账号管理</a>
+                <a href="#friends" onclick="showPage('friends')">好友互动</a>
+                <a href="#analytics" onclick="showPage('analytics')">数据分析</a>
+                <a href="#settings" onclick="showPage('settings')">设置</a>
+            </nav>
+            <div class="sidebar-bottom">
+                <a href="javascript:void(0)" onclick="toggleTheme()" id="themeToggleBtn" class="theme-toggle-link">
+                    <span id="themeIcon">☀️</span> <span id="themeLabel">日间模式</span>
+                </a>
+            </div>
+        </div>
+        <div class="main">
+            <!-- Dashboard Page -->
+            <div id="page-dashboard" class="page active">
+                <div class="header"><h1>仪表盘</h1></div>
+
+                <div class="card">
+                    <h3>账号状态</h3>
+                    <div id="accountStatusList"></div>
+                </div>
+
+                <div class="card">
+                    <h3>运行日志</h3>
+                    <div class="log-container" id="logContainer"></div>
+                </div>
+            </div>
+
+            <!-- Accounts Page -->
+            <div id="page-accounts" class="page" style="display:none">
+                <div class="header">
+                    <h1>账号管理</h1>
+                    <button class="btn btn-primary" onclick="showAddAccountModal()">添加账号</button>
+                </div>
+                <div id="accountList"></div>
+            </div>
+
+            <!-- Friends Page -->
+            <div id="page-friends" class="page" style="display:none">
+                <div class="header">
+                    <h1>好友互动</h1>
+                    <button class="btn btn-sm" onclick="loadFriends()" style="white-space:nowrap">刷新</button>
+                </div>
+                <div class="card" style="margin-bottom:0.75rem">
+                    <input id="friendSearch" type="text" placeholder="搜索好友昵称 / GID" oninput="renderFriendList()" style="width:100%;padding:0.5rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none;box-sizing:border-box">
+                </div>
+                <div class="card">
+                    <div id="friendListInfo" style="color:var(--text-muted);font-size:0.85rem;margin-bottom:0.5rem"></div>
+                    <div id="friendList"><p style="color:var(--text-muted)">选择一个在线账号查看好友列表</p></div>
+                </div>
+            </div>
+
+            <!-- Analytics Page -->
+            <div id="page-analytics" class="page" style="display:none">
+                <div class="header"><h1>数据分析</h1></div>
+                <div class="card">
+                    <h3>种子排行</h3>
+                    <div class="form-row">
+                        <label>排序方式</label>
+                        <select id="analyticSort" onchange="loadAnalytics()">
+                            <option value="exp">经验效率</option>
+                            <option value="profit">利润效率</option>
+                            <option value="level">等级要求</option>
+                        </select>
+                    </div>
+                    <div id="analyticsTable"></div>
+                </div>
+            </div>
+
+            <!-- Personal Page -->
+            <div id="page-personal" class="page" style="display:none">
+                <div class="header">
+                    <h1>个人</h1>
+                    <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="refreshPersonalTab()">刷新</button>
+                </div>
+                <div class="personal-tabs">
+                    <div class="personal-tab active" onclick="switchPersonalTab('farm')">我的农场</div>
+                    <div class="personal-tab" onclick="switchPersonalTab('bag')">我的背包</div>
+                    <div class="personal-tab" onclick="switchPersonalTab('tasks')">我的任务</div>
+                </div>
+
+                <!-- Farm Tab -->
+                <div id="personalTab-farm" class="personal-tab-content">
+                    <div class="status-grid" id="farmSummary" style="margin-bottom:1rem"></div>
+                    <div style="margin-bottom:1rem;display:flex;gap:0.5rem;flex-wrap:wrap">
+                        <button class="btn btn-sm btn-primary" onclick="farmOp('harvest')">收获</button>
+                        <button class="btn btn-sm btn-success" onclick="farmOp('all')">一键全收</button>
+                    </div>
+                    <div id="farmLandGrid" class="land-grid"></div>
+                </div>
+
+                <!-- Bag Tab -->
+                <div id="personalTab-bag" class="personal-tab-content" style="display:none">
+                    <div id="bagGrid" class="bag-grid"></div>
+                </div>
+
+                <!-- Tasks Tab -->
+                <div id="personalTab-tasks" class="personal-tab-content" style="display:none">
+                    <div class="card">
+                        <h3>每日任务</h3>
+                        <div id="dailyTaskList"></div>
+                    </div>
+                    <div class="card">
+                        <h3>成长任务</h3>
+                        <div id="growthTaskList"></div>
+                    </div>
+                    <div class="card">
+                        <h3>活跃度</h3>
+                        <div id="activeRewardList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Page -->
+            <div id="page-settings" class="page" style="display:none">
+                <div class="header"><h1>设置</h1></div>
+
+                <div class="card">
+                    <h3>自动化开关</h3>
+                    <div id="automationSettings"></div>
+                </div>
+
+                <div class="card">
+                    <h3>种植策略</h3>
+                    <div id="plantingSettings"></div>
+                </div>
+
+                <div class="card">
+                    <h3>检查间隔</h3>
+                    <div id="intervalSettings"></div>
+                </div>
+
+                <div class="card">
+                    <h3>好友静默时间</h3>
+                    <div id="quietHoursSettings"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Account Modal -->
+    <div class="modal-overlay" id="addAccountModal">
+        <div class="modal" style="max-width:520px">
+            <h3 id="addAccountModalTitle">添加账号</h3>
+            <div class="tabs" id="addAccountTabs">
+                <div class="tab active" onclick="switchAddTab('qr')">扫码登录</div>
+                <div class="tab" onclick="switchAddTab('code')">Code登录</div>
+            </div>
+
+            <!-- QR Login Tab -->
+            <div id="addTab-qr" class="tab-content active">
+                <div id="qrState-init" style="text-align:center;padding:1rem 0">
+                    <button class="btn btn-primary" onclick="startQrLogin()">获取登录二维码</button>
+                </div>
+                <div id="qrState-loading" style="text-align:center;padding:2rem 0;display:none">
+                    <p style="color:var(--text-muted)">正在获取二维码...</p>
+                </div>
+                <div id="qrState-show" style="text-align:center;padding:1rem 0;display:none">
+                    <div id="qrImageContainer" style="display:inline-block;background:white;padding:8px;border-radius:8px;margin-bottom:1rem"></div>
+                    <p style="color:var(--text-muted);font-size:0.85rem" id="qrStatusText">请使用手机QQ扫描二维码</p>
+                    <div style="margin-top:0.75rem">
+                        <button class="btn btn-sm" onclick="startQrLogin()">刷新二维码</button>
+                    </div>
+                </div>
+                <div id="qrState-success" style="text-align:center;padding:2rem 0;display:none">
+                    <div style="font-size:2rem;margin-bottom:0.5rem;color:var(--success)">&#10003;</div>
+                    <p id="qrSuccessText" style="color:var(--success)">登录成功!</p>
+                </div>
+            </div>
+
+            <!-- Code Login Tab -->
+            <div id="addTab-code" class="tab-content">
+                <div class="form-row">
+                    <label>登录Code</label>
+                    <input type="text" id="accountCode" placeholder="粘贴登录code">
+                </div>
+                <div class="form-row">
+                    <label>备注</label>
+                    <input type="text" id="accountRemarks" placeholder="可选备注">
+                </div>
+                <div class="form-row">
+                    <label>平台</label>
+                    <select id="accountPlatform">
+                        <option value="qq">QQ</option>
+                        <option value="wx">微信</option>
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" onclick="addAccount()">添加</button>
+                </div>
+            </div>
+
+            <div class="modal-actions" style="border-top:1px solid var(--border);padding-top:0.75rem;margin-top:0.75rem">
+                <button class="btn" onclick="closeAddAccountModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toasts"></div>
+
+    <script>
+        const API = {
+            token: localStorage.getItem('admin_token') || '',
+            accountId: localStorage.getItem('current_account_id') || '',
+            async fetch(url, options = {}) {
+                const headers = { 'Content-Type': 'application/json', 'x-admin-token': this.token, 'x-account-id': this.accountId, ...options.headers };
+                const res = await fetch(url, { ...options, headers });
+                if (res.status === 401) { window.location.href = '/login'; return null; }
+                return res.json();
+            },
+            get: (url) => API.fetch(url),
+            post: (url, body) => API.fetch(url, { method: 'POST', body: JSON.stringify(body) }),
+            del: (url) => API.fetch(url, { method: 'DELETE' }),
+        };
+
+        // Theme
+        function applyTheme(theme) {
+            if (theme === 'light') {
+                document.documentElement.classList.add('light');
+                document.getElementById('themeIcon').textContent = '🌙';
+                document.getElementById('themeLabel').textContent = '夜间模式';
+            } else {
+                document.documentElement.classList.remove('light');
+                document.getElementById('themeIcon').textContent = '☀️';
+                document.getElementById('themeLabel').textContent = '日间模式';
+            }
+        }
+        function toggleTheme() {
+            const isLight = document.documentElement.classList.contains('light');
+            const newTheme = isLight ? 'dark' : 'light';
+            localStorage.setItem('theme', newTheme);
+            applyTheme(newTheme);
+            API.post('/api/settings/theme', { theme: newTheme });
+        }
+        applyTheme(localStorage.getItem('theme') || 'dark');
+
+        // Check auth
+        (async () => {
+            if (!API.token) { window.location.href = '/login'; return; }
+            const res = await API.get('/api/auth/validate');
+            if (!res || !res.ok) { window.location.href = '/login'; }
+        })();
+
+        // WebSocket
+        let ws = null;
+        function connectWS() {
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${proto}//${location.host}/ws`);
+            ws.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                switch (msg.type) {
+                    case 'status:update': updateAccountStatus(msg.data); break;
+                    case 'log:new': appendLog(msg.data); break;
+                    case 'logs:snapshot': if (msg.data) msg.data.forEach(l => appendLog(l)); break;
+                    case 'account-log:new': handleAccountEvent(msg.data); break;
+                }
+            };
+            ws.onclose = () => setTimeout(connectWS, 3000);
+        }
+        connectWS();
+        // Init: load account list, then restore page from hash
+        refreshAccountList().then(() => restorePageFromHash());
+
+        // State
+        let accounts = [];
+        let statuses = {};
+        let logs = [];
+        let friendsData = [];
+        let friendBlacklist = [];
+        let currentAccountId = localStorage.getItem('current_account_id') || '';
+
+        // Global account selector
+        function setCurrentAccount(id) {
+            currentAccountId = id;
+            localStorage.setItem('current_account_id', id);
+            API.accountId = id;
+            updateGlobalAccountUI();
+            // Refresh current page data
+            const activePage = document.querySelector('.page[style*="block"]');
+            if (activePage) {
+                const pageId = activePage.id.replace('page-', '');
+                if (pageId === 'personal') loadPersonalPage();
+                if (pageId === 'friends') loadFriends();
+                if (pageId === 'settings') loadSettingsForAccount();
+            }
+        }
+
+        function updateGlobalAccountUI() {
+            const acc = accounts.find(a => a.id === currentAccountId);
+            const nameEl = document.getElementById('globalAccountName');
+            const statusEl = document.getElementById('globalAccountStatus');
+            const avatarEl = document.getElementById('globalAvatar');
+            if (acc) {
+                const uin = (acc.remarks || '').replace('QQ:', '');
+                nameEl.textContent = acc.remarks || acc.name || acc.id;
+                const s = statuses[acc.id];
+                statusEl.textContent = acc.running ? (s ? `Lv.${s.level} | ${s.name||''}` : '运行中') : '已停止';
+                statusEl.style.color = acc.running ? 'var(--success)' : 'var(--text-muted)';
+                if (uin) { avatarEl.src = `https://q1.qlogo.cn/g?b=qq&nk=${uin}&s=100`; avatarEl.style.display = 'block'; }
+                else { avatarEl.style.display = 'none'; }
+            } else {
+                nameEl.textContent = '选择账号';
+                statusEl.textContent = '';
+                avatarEl.style.display = 'none';
+            }
+        }
+
+        function toggleAccountDropdown(e) {
+            e.stopPropagation();
+            const dd = document.getElementById('accountDropdown');
+            if (dd.style.display === 'none') {
+                const items = accounts.map(a => {
+                    const uin = (a.remarks || '').replace('QQ:', '');
+                    const avatarUrl = uin ? `https://q1.qlogo.cn/g?b=qq&nk=${uin}&s=100` : '';
+                    return `<div class="account-dropdown-item ${a.id===currentAccountId?'selected':''}" onclick="event.stopPropagation();selectGlobalAccount('${a.id}')">
+                        ${avatarUrl ? `<img src="${avatarUrl}" onerror="this.style.display='none'">` : ''}
+                        <div style="flex:1;min-width:0">
+                            <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.remarks || a.name || a.id}</div>
+                        </div>
+                        <span class="dot ${a.running?'online':'offline'}"></span>
+                    </div>`;
+                }).join('');
+                dd.innerHTML = items
+                    + '<div style="border-top:1px solid var(--border)"></div>'
+                    + '<div class="account-dropdown-item" onclick="event.stopPropagation();closeAccountDropdown();showAddAccountModal()" style="justify-content:center;color:var(--primary);font-weight:600">+ 添加账号</div>';
+                dd.style.display = 'block';
+                document.addEventListener('click', closeAccountDropdown, { once: true });
+            } else {
+                dd.style.display = 'none';
+            }
+        }
+
+        function closeAccountDropdown() {
+            document.getElementById('accountDropdown').style.display = 'none';
+        }
+
+        function selectGlobalAccount(id) {
+            closeAccountDropdown();
+            setCurrentAccount(id);
+        }
+
+        async function refreshAccountList() {
+            const data = await API.get('/api/accounts');
+            if (!data) return;
+            accounts = data;
+            updateGlobalAccountUI();
+            // Auto-select if none selected and only one account
+            if (!currentAccountId && accounts.length === 1) {
+                setCurrentAccount(accounts[0].id);
+            }
+        }
+
+        // Pages
+        function showPage(name, skipHash) {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById('page-' + name).style.display = 'block';
+            document.querySelectorAll('.sidebar nav a').forEach(a => a.classList.remove('active'));
+            document.querySelector(`a[href="#${name}"]`).classList.add('active');
+            if (!skipHash) location.hash = name;
+            if (name === 'personal') loadPersonalPage();
+            if (name === 'accounts') loadAccounts();
+            if (name === 'friends') initFriendsPage();
+            if (name === 'analytics') loadAnalytics();
+            if (name === 'settings') loadSettingsPage();
+        }
+        // Restore page from URL hash on load / back-forward navigation
+        function restorePageFromHash() {
+            const hash = location.hash.replace('#', '');
+            const valid = ['dashboard', 'personal', 'accounts', 'friends', 'analytics', 'settings'];
+            if (hash && valid.includes(hash)) showPage(hash, true);
+        }
+        window.addEventListener('hashchange', restorePageFromHash);
+
+        // Account status
+        function updateAccountStatus(status) {
+            statuses[status.accountId] = status;
+            renderDashboard();
+            if (status.accountId === currentAccountId) updateGlobalAccountUI();
+        }
+
+        function handleAccountEvent(data) {
+            if (data.type === 'stopped' && data.accountId) {
+                delete statuses[data.accountId];
+                renderDashboard();
+                const name = data.accountId;
+                toast(`账号 ${name} 已停止`, 'error');
+                // Refresh accounts page if visible
+                loadAccounts();
+            }
+        }
+
+        function renderDashboard() {
+            const container = document.getElementById('accountStatusList');
+            if (Object.keys(statuses).length === 0) {
+                container.innerHTML = '<p style="color:var(--text-muted)">暂无在线账号</p>';
+                return;
+            }
+            container.innerHTML = Object.values(statuses).map(s => `
+                <div class="account-item">
+                    <div class="account-info">
+                        <span class="account-name">${s.name || s.accountId}</span>
+                        <span class="badge ${s.connected ? 'badge-online' : 'badge-offline'}">${s.connected ? '在线' : '离线'}</span>
+                    </div>
+                    <div class="status-grid" style="flex:2">
+                        <div class="stat-box"><div class="stat-value">${s.level || 0}</div><div class="stat-label">等级</div></div>
+                        <div class="stat-box"><div class="stat-value">${(s.gold||0).toLocaleString()}</div><div class="stat-label">金币</div></div>
+                        <div class="stat-box"><div class="stat-value">+${(s.sessionExpGained||0).toLocaleString()}</div><div class="stat-label">经验</div></div>
+                        <div class="stat-box"><div class="stat-value">${formatUptime(s.uptime||0)}</div><div class="stat-label">运行时间</div></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Logs
+        function appendLog(entry) {
+            logs.push(entry);
+            if (logs.length > 500) logs = logs.slice(-300);
+            const container = document.getElementById('logContainer');
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            const time = entry.time ? new Date(entry.time).toLocaleTimeString() : '';
+            const tagClass = entry.tag === '错误' ? ' log-tag-error' : '';
+            div.innerHTML = `<span class="log-time">${time}</span> <span class="${tagClass}">[${entry.tag || ''}]</span> <span class="log-msg">${entry.msg || ''}</span>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Accounts
+        async function loadAccounts() {
+            const data = await API.get('/api/accounts');
+            if (!data) return;
+            accounts = data;
+            updateGlobalAccountUI();
+            const container = document.getElementById('accountList');
+            container.innerHTML = data.map(a => `
+                <div class="account-item">
+                    <div class="account-info">
+                        <div class="account-name">${a.name || a.id}</div>
+                        <div class="account-meta">${a.platform} | ${a.remarks || ''}</div>
+                    </div>
+                    <div>
+                        <span class="badge ${a.running ? 'badge-online' : 'badge-offline'}">${a.running ? '运行中' : '已停止'}</span>
+                        ${a.running
+                            ? `<button class="btn btn-danger btn-sm" onclick="stopAccount('${a.id}')">停止</button>`
+                            : `<button class="btn btn-success btn-sm" onclick="startAccount('${a.id}')">启动</button>`}
+                        <button class="btn btn-sm" onclick="startRelogin('${a.id}')" style="background:rgba(56,189,248,0.15);color:#38bdf8">重新登录</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteAccount('${a.id}')">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function startAccount(id) { await API.post(`/api/accounts/${id}/start`); toast('已启动', 'success'); loadAccounts(); }
+        async function stopAccount(id) { await API.post(`/api/accounts/${id}/stop`); toast('已停止', 'success'); loadAccounts(); }
+        async function deleteAccount(id) { if (!confirm('确认删除?')) return; await API.del(`/api/accounts/${id}`); toast('已删除', 'success'); loadAccounts(); }
+
+        // Add account modal
+        let qrPollTimer = null;
+        let qrPollCount = 0;
+        let reloginAccountId = null; // set when re-logging in an existing account
+
+        function showAddAccountModal() {
+            reloginAccountId = null;
+            document.getElementById('addAccountModalTitle').textContent = '添加账号';
+            document.getElementById('addAccountModal').classList.add('active');
+            switchAddTab('qr');
+        }
+
+        function startRelogin(accountId) {
+            reloginAccountId = accountId;
+            const acc = accounts.find(a => a.id === accountId);
+            document.getElementById('addAccountModalTitle').textContent = `重新登录 - ${acc?.remarks || acc?.name || accountId}`;
+            document.getElementById('addAccountModal').classList.add('active');
+            switchAddTab('qr');
+        }
+        function closeAddAccountModal() {
+            document.getElementById('addAccountModal').classList.remove('active');
+            stopQrPolling();
+        }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        function switchAddTab(tab) {
+            document.querySelectorAll('#addAccountTabs .tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('#addAccountModal .tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelector(`#addAccountTabs .tab:nth-child(${tab === 'qr' ? 1 : 2})`).classList.add('active');
+            document.getElementById('addTab-' + tab).classList.add('active');
+            if (tab !== 'qr') stopQrPolling();
+        }
+
+        function setQrState(state) {
+            ['init','loading','show','success'].forEach(s => {
+                document.getElementById('qrState-' + s).style.display = s === state ? '' : 'none';
+            });
+        }
+
+        function stopQrPolling() {
+            if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
+        }
+
+        async function startQrLogin() {
+            stopQrPolling();
+            setQrState('loading');
+            const res = await API.post('/api/qr/create');
+            if (!res || !res.ok) {
+                toast(res?.error || '获取二维码失败', 'error');
+                setQrState('init');
+                return;
+            }
+            const { code, image, url } = res.data;
+            const container = document.getElementById('qrImageContainer');
+            container.innerHTML = `<img src="${image}" style="width:220px;height:220px;display:block">`;
+            document.getElementById('qrStatusText').textContent = '请使用手机QQ扫描二维码';
+            document.getElementById('qrStatusText').style.color = 'var(--text-muted)';
+            setQrState('show');
+
+            // Start polling
+            qrPollCount = 0;
+            qrPollTimer = setInterval(() => pollQrStatus(code), 1500);
+        }
+
+        async function pollQrStatus(code) {
+            qrPollCount++;
+            if (qrPollCount > 80) { // ~2 minutes
+                stopQrPolling();
+                document.getElementById('qrStatusText').textContent = '二维码已过期，请刷新';
+                document.getElementById('qrStatusText').style.color = 'var(--warning)';
+                return;
+            }
+            const checkPayload = { code };
+            if (reloginAccountId) checkPayload.reloginAccountId = reloginAccountId;
+            const res = await API.post('/api/qr/check', checkPayload);
+            if (!res || !res.ok) return;
+            const { status } = res.data;
+            if (status === 'Wait') {
+                // Still waiting
+            } else if (status === 'Used') {
+                stopQrPolling();
+                document.getElementById('qrStatusText').textContent = '二维码已过期，请刷新';
+                document.getElementById('qrStatusText').style.color = 'var(--warning)';
+            } else if (status === 'OK') {
+                stopQrPolling();
+                const { nickname, uin, accountId } = res.data;
+                const isRelogin = !!reloginAccountId;
+                document.getElementById('qrSuccessText').textContent = `${isRelogin ? '重新登录' : '登录'}成功! ${nickname || ''} (${uin || ''})`;
+                setQrState('success');
+                toast(`${isRelogin ? '重新登录' : '添加'} ${nickname || uin} 成功`, 'success');
+                reloginAccountId = null;
+                await refreshAccountList();
+                setCurrentAccount(accountId);
+                setTimeout(() => closeAddAccountModal(), 2000);
+            } else if (status === 'Error') {
+                stopQrPolling();
+                document.getElementById('qrStatusText').textContent = res.data.error || '登录失败';
+                document.getElementById('qrStatusText').style.color = 'var(--danger)';
+            }
+        }
+
+        async function addAccount() {
+            const code = document.getElementById('accountCode').value.trim();
+            if (!code) { toast('请输入code', 'error'); return; }
+            const res = await API.post('/api/accounts', {
+                code,
+                remarks: document.getElementById('accountRemarks').value,
+                platform: document.getElementById('accountPlatform').value,
+            });
+            if (res && res.ok) { toast('添加成功', 'success'); closeAddAccountModal(); loadAccounts(); }
+            else { toast(res?.error || '添加失败', 'error'); }
+        }
+
+        // Friends
+        async function initFriendsPage() {
+            if (friendsData.length > 0) renderFriendList();
+            if (currentAccountId) {
+                if (friendsData.length > 0) loadFriendsQuiet();
+                else loadFriends();
+            } else {
+                document.getElementById('friendList').innerHTML = '<p style="color:var(--text-muted)">请在左侧选择一个账号</p>';
+            }
+        }
+
+        async function loadFriends() {
+            if (!currentAccountId) return;
+            document.getElementById('friendList').innerHTML = '<p style="color:var(--text-muted)">加载中...</p>';
+            await fetchFriendsData();
+        }
+
+        async function loadFriendsQuiet() {
+            if (!currentAccountId) return;
+            await fetchFriendsData();
+        }
+
+        async function fetchFriendsData() {
+            try {
+                const [friendRes, blRes] = await Promise.all([
+                    API.get('/api/friends'),
+                    API.get('/api/friend-blacklist'),
+                ]);
+                if (friendRes && friendRes.ok !== false) {
+                    friendsData = Array.isArray(friendRes) ? friendRes : (friendRes.data || []);
+                } else {
+                    friendsData = [];
+                }
+                if (blRes) {
+                    friendBlacklist = Array.isArray(blRes) ? blRes : (blRes.data || []);
+                }
+                renderFriendList();
+            } catch(e) {
+                if (friendsData.length === 0) {
+                    document.getElementById('friendList').innerHTML = '<p style="color:var(--danger)">加载失败</p>';
+                }
+            }
+        }
+
+        function renderFriendList() {
+            const keyword = (document.getElementById('friendSearch')?.value || '').trim().toLowerCase();
+            let list = friendsData;
+            if (keyword) {
+                list = list.filter(f => {
+                    const name = (f.name || '').toLowerCase();
+                    const gid = String(f.gid || '');
+                    return name.includes(keyword) || gid.includes(keyword);
+                });
+            }
+            const info = document.getElementById('friendListInfo');
+            if (keyword) {
+                info.textContent = `筛选 ${list.length} / ${friendsData.length} 名好友`;
+            } else {
+                info.textContent = friendsData.length ? `共 ${friendsData.length} 名好友` : '';
+            }
+            if (list.length === 0) {
+                document.getElementById('friendList').innerHTML = friendsData.length === 0
+                    ? '<p style="color:var(--text-muted)">暂无好友数据</p>'
+                    : '<p style="color:var(--text-muted)">未找到匹配的好友</p>';
+                return;
+            }
+            document.getElementById('friendList').innerHTML = list.map(f => {
+                const isBlacklisted = friendBlacklist.includes(Number(f.gid));
+                const p = f.plant || {};
+                const statusParts = [];
+                if (p.steal_plant_num) statusParts.push(`偷${p.steal_plant_num}`);
+                if (p.dry_num) statusParts.push(`水${p.dry_num}`);
+                if (p.weed_num) statusParts.push(`草${p.weed_num}`);
+                if (p.insect_num) statusParts.push(`虫${p.insect_num}`);
+                const statusText = statusParts.length ? statusParts.join(' ') : '无操作';
+                const hasAction = statusParts.length > 0;
+                const avatarUrl = f.avatar_url || (f.uin ? `https://q1.qlogo.cn/g?b=qq&nk=${f.uin}&s=100` : '');
+                const avatarHtml = avatarUrl
+                    ? `<img class="friend-avatar" src="${avatarUrl}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="friend-avatar-placeholder" style="display:none">${(f.name||'?')[0]}</div>`
+                    : `<div class="friend-avatar-placeholder">${(f.name||'?')[0]}</div>`;
+                return `<div class="friend-item ${isBlacklisted ? 'blacklisted' : ''}">
+                    <div class="friend-info">
+                        ${avatarHtml}
+                        <div>
+                            <div class="friend-name">${f.name || f.gid}${isBlacklisted ? ' <span class="badge" style="background:rgba(148,163,184,0.2);color:#94a3b8;font-size:0.65rem">已屏蔽</span>' : ''}</div>
+                            <div class="friend-status ${hasAction ? 'has-action' : ''}">${statusText} | Lv.${f.level || 0}</div>
+                        </div>
+                    </div>
+                    <div class="friend-actions">
+                        <button class="btn btn-sm btn-steal" onclick="event.stopPropagation();friendOp(${f.gid},'steal')">偷取</button>
+                        <button class="btn btn-sm btn-water" onclick="event.stopPropagation();friendOp(${f.gid},'water')">浇水</button>
+                        <button class="btn btn-sm btn-weed" onclick="event.stopPropagation();friendOp(${f.gid},'weed')">除草</button>
+                        <button class="btn btn-sm btn-bug" onclick="event.stopPropagation();friendOp(${f.gid},'bug')">除虫</button>
+                        <button class="btn btn-sm btn-bad" onclick="event.stopPropagation();friendOp(${f.gid},'bad')">捣乱</button>
+                        <button class="btn btn-sm btn-blacklist" onclick="event.stopPropagation();toggleBlacklist(${f.gid})">${isBlacklisted ? '取消屏蔽' : '屏蔽'}</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function friendOp(gid, opType) {
+            if (!currentAccountId) return;
+            if (!confirm('确定执行此操作?')) return;
+            await API.post('/api/farm/operate', { op: opType, friendGid: gid });
+            toast('操作已发送', 'success');
+            setTimeout(() => loadFriends(), 1000);
+        }
+
+        async function toggleBlacklist(gid) {
+            if (!currentAccountId) return;
+            await API.post('/api/friend-blacklist/toggle', { gid });
+            const blRes = await API.get('/api/friend-blacklist');
+            if (blRes) {
+                friendBlacklist = Array.isArray(blRes) ? blRes : (blRes.data || []);
+            }
+            renderFriendList();
+        }
+
+        // Analytics
+        async function loadAnalytics() {
+            const sort = document.getElementById('analyticSort').value;
+            const data = await API.get(`/api/analytics?sort=${sort}`);
+            if (!data) return;
+            const container = document.getElementById('analyticsTable');
+            container.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+                <thead><tr style="border-bottom:1px solid var(--border);text-align:left;">
+                    <th style="padding:8px">名称</th><th>等级</th><th>经验</th><th>生长(秒)</th><th>经验/时</th><th>利润/时</th>
+                </tr></thead>
+                <tbody>${data.slice(0, 50).map(p => `<tr style="border-bottom:1px solid var(--border);">
+                    <td style="padding:6px">${p.name}</td><td>${p.level_need}</td><td>${p.exp}</td>
+                    <td>${p.grow_secs}</td><td>${p.exp_per_hour.toFixed(1)}</td><td>${p.profit_per_hour.toFixed(1)}</td>
+                </tr>`).join('')}</tbody></table>`;
+        }
+
+        // Settings
+        async function loadSettingsPage() {
+            if (!currentAccountId) return;
+            await loadSettingsForAccount();
+        }
+
+        async function loadSettingsForAccount() {
+            if (!currentAccountId) return;
+            const data = await API.get('/api/settings');
+            if (!data) return;
+            renderAutomation(data.automation || {});
+            renderPlantingSettings(data);
+            renderIntervalSettings(data.intervals || {});
+            renderQuietHours(data.friendQuietHours || {});
+        }
+
+        function renderAutomation(auto) {
+            const items = [
+                ['farm', '农场自动化'], ['friend', '好友自动化'], ['friendSteal', '自动偷菜'],
+                ['friendHelp', '自动帮忙'], ['friendBad', '自动使坏'], ['task', '自动任务'],
+                ['email', '自动邮件'], ['sell', '自动出售'], ['fertilizerGift', '自动使用化肥道具'],
+                ['vipGift', 'VIP礼包'], ['monthCard', '月卡奖励'], ['shareReward', '分享奖励'],
+                ['landUpgrade', '自动升级土地'],
+            ];
+            const fertMode = auto.fertilizer || 'none';
+            document.getElementById('automationSettings').innerHTML = items.map(([key, label]) => `
+                <div class="form-row">
+                    <label>${label}</label>
+                    <label class="toggle"><input type="checkbox" ${auto[key] ? 'checked' : ''} onchange="toggleAutomation('${key}', this.checked)"><span class="slider"></span></label>
+                </div>
+            `).join('') + `
+                <div class="form-row">
+                    <label>施肥模式</label>
+                    <select onchange="toggleAutomation('fertilizer', this.value)" style="flex:1;padding:0.4rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);outline:none">
+                        <option value="none" ${fertMode==='none'?'selected':''}>不施肥</option>
+                        <option value="normal" ${fertMode==='normal'?'selected':''}>普通化肥</option>
+                        <option value="organic" ${fertMode==='organic'?'selected':''}>有机化肥</option>
+                        <option value="both" ${fertMode==='both'?'selected':''}>两种都施</option>
+                    </select>
+                </div>
+            `;
+        }
+
+        async function toggleAutomation(key, value) {
+            if (!currentAccountId) { toast('请先选择账号', 'error'); return; }
+            const data = await API.get('/api/settings');
+            if (!data) return;
+            const auto = data.automation || {};
+            auto[key] = value;
+            await API.post('/api/automation', { automation: auto });
+            toast('已保存', 'success');
+        }
+
+        function renderPlantingSettings(data) {
+            document.getElementById('plantingSettings').innerHTML = `
+                <div class="form-row">
+                    <label>策略</label>
+                    <select onchange="saveStrategy(this.value)">
+                        <option value="preferred" ${data.plantingStrategy==='preferred'?'selected':''}>指定种子</option>
+                        <option value="level" ${data.plantingStrategy==='level'?'selected':''}>最高等级</option>
+                        <option value="max_exp" ${data.plantingStrategy==='max_exp'?'selected':''}>最大经验</option>
+                        <option value="max_profit" ${data.plantingStrategy==='max_profit'?'selected':''}>最大利润</option>
+                    </select>
+                </div>`;
+        }
+
+        async function saveStrategy(v) {
+            if (!currentAccountId) { toast('请先选择账号', 'error'); return; }
+            await API.post('/api/settings/save', { plantingStrategy: v });
+            toast('已保存', 'success');
+        }
+
+        function renderIntervalSettings(intervals) {
+            document.getElementById('intervalSettings').innerHTML = `
+                <div class="form-row"><label>农场间隔(秒)</label><input type="number" value="${intervals.farm||2}" onchange="saveInterval('farm',this.value)"></div>
+                <div class="form-row"><label>好友间隔(秒)</label><input type="number" value="${intervals.friend||10}" onchange="saveInterval('friend',this.value)"></div>`;
+        }
+
+        async function saveInterval(key, value) {
+            if (!currentAccountId) { toast('请先选择账号', 'error'); return; }
+            const data = await API.get('/api/settings');
+            const intervals = data.intervals || {};
+            intervals[key] = parseInt(value);
+            await API.post('/api/settings/save', { intervals });
+            toast('已保存', 'success');
+        }
+
+        function renderQuietHours(qh) {
+            document.getElementById('quietHoursSettings').innerHTML = `
+                <div class="form-row">
+                    <label>启用</label>
+                    <label class="toggle"><input type="checkbox" ${qh.enabled?'checked':''} onchange="saveQuietHours(this.checked)"><span class="slider"></span></label>
+                </div>
+                <div class="form-row"><label>开始</label><input type="text" value="${qh.start||'23:00'}" id="qhStart"></div>
+                <div class="form-row"><label>结束</label><input type="text" value="${qh.end||'07:00'}" id="qhEnd"></div>`;
+        }
+
+        async function saveQuietHours(enabled) {
+            if (!currentAccountId) { toast('请先选择账号', 'error'); return; }
+            await API.post('/api/settings/save', {
+                friendQuietHours: { enabled, start: document.getElementById('qhStart')?.value||'23:00', end: document.getElementById('qhEnd')?.value||'07:00' }
+            });
+            toast('已保存', 'success');
+        }
+
+        // ============ Personal Page ============
+        let personalTab = 'farm';
+        let farmLandsData = null;
+        let farmCountdownTimer = null;
+
+        function switchPersonalTab(tab) {
+            personalTab = tab;
+            document.querySelectorAll('.personal-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.personal-tab-content').forEach(c => c.style.display = 'none');
+            document.querySelector(`.personal-tab[onclick*="${tab}"]`).classList.add('active');
+            document.getElementById('personalTab-' + tab).style.display = 'block';
+            refreshPersonalTab();
+        }
+
+        function refreshPersonalTab() {
+            if (personalTab === 'farm') loadFarmTab();
+            else if (personalTab === 'bag') loadBagTab();
+            else if (personalTab === 'tasks') loadTasksTab();
+        }
+
+        async function loadPersonalPage() {
+            if (!currentAccountId) return;
+            refreshPersonalTab();
+        }
+
+        // --- Farm Tab ---
+        const PHASE_NAMES = { 0: '未知', 1: '种子', 2: '发芽', 3: '小叶', 4: '大叶', 5: '开花', 6: '成熟', 7: '枯萎' };
+        const LAND_LEVELS = { 0: '普通', 1: '黄土地', 2: '红土地', 3: '黑土地', 4: '金土地' };
+
+        let farmServerTime = 0; // server time synced from API
+        let farmTimeOffset = 0; // server_time - client_time (seconds)
+
+        function getPlantPhase(plant) {
+            if (!plant || !plant.phases || plant.phases.length === 0) return { phase: 0, name: '空闲' };
+            const now = farmServerTime || Math.floor(Date.now() / 1000);
+            // Find latest phase whose begin_time has passed
+            for (let i = plant.phases.length - 1; i >= 0; i--) {
+                if (plant.phases[i].begin_time > 0 && plant.phases[i].begin_time <= now) {
+                    return { phase: plant.phases[i].phase, name: PHASE_NAMES[plant.phases[i].phase] || '未知', phaseInfo: plant.phases[i] };
+                }
+            }
+            // Fallback: only when ALL begin_times are 0 (server indicates current state, e.g. dead/mature)
+            if (plant.phases.every(p => !p.begin_time)) {
+                const last = plant.phases[plant.phases.length - 1];
+                if (last && last.phase > 0) {
+                    return { phase: last.phase, name: PHASE_NAMES[last.phase] || '未知', phaseInfo: last };
+                }
+            }
+            // Growing plant with all phases in the future — use first phase
+            const first = plant.phases[0];
+            if (first && first.phase > 0) {
+                return { phase: first.phase, name: PHASE_NAMES[first.phase] || '未知', phaseInfo: first };
+            }
+            return { phase: 0, name: '未知' };
+        }
+
+        function getMatureTime(plant) {
+            if (!plant || !plant.phases) return 0;
+            const maturePhase = plant.phases.find(p => p.phase === 6);
+            return maturePhase ? maturePhase.begin_time : 0;
+        }
+
+        function formatCountdown(secs) {
+            if (secs <= 0) return '';
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+
+        async function loadFarmTab() {
+            if (!currentAccountId) return;
+            try {
+                const data = await API.get('/api/lands');
+                if (!data || !data.lands) { document.getElementById('farmLandGrid').innerHTML = '<p style="color:var(--text-muted)">账号未在线</p>'; return; }
+                farmServerTime = data.server_time || Math.floor(Date.now() / 1000);
+                farmTimeOffset = farmServerTime - Math.floor(Date.now() / 1000);
+                farmLandsData = data.lands;
+                renderFarm(data.lands);
+                startFarmCountdown();
+            } catch(e) {
+                document.getElementById('farmLandGrid').innerHTML = '<p style="color:var(--text-muted)">加载失败</p>';
+            }
+        }
+
+        function renderFarm(lands) {
+            const now = farmServerTime || Math.floor(Date.now() / 1000);
+            let harvestable = 0, growing = 0, empty = 0, dead = 0;
+
+            lands.forEach(l => {
+                if (!l.unlocked) return;
+                if (!l.plant) { empty++; return; }
+                const { phase } = getPlantPhase(l.plant);
+                if (phase === 6) harvestable++;
+                else if (phase === 7) dead++;
+                else if (phase >= 1 && phase <= 5) growing++;
+                else empty++;
+            });
+
+            document.getElementById('farmSummary').innerHTML = `
+                <div class="stat-box"><div class="stat-value" style="color:var(--success)">${harvestable}</div><div class="stat-label">可收</div></div>
+                <div class="stat-box"><div class="stat-value" style="color:var(--primary)">${growing}</div><div class="stat-label">生长</div></div>
+                <div class="stat-box"><div class="stat-value">${empty}</div><div class="stat-label">空闲</div></div>
+                <div class="stat-box"><div class="stat-value" style="color:var(--danger)">${dead}</div><div class="stat-label">枯萎</div></div>`;
+
+            document.getElementById('farmLandGrid').innerHTML = lands.map(l => {
+                if (!l.unlocked) {
+                    return `<div class="land-card"><div class="land-id">#${l.id} ${LAND_LEVELS[l.level]||''}</div><div class="plant-name" style="color:var(--text-muted)">未解锁</div><div class="land-tags"><span class="tag tag-locked">锁定</span></div></div>`;
+                }
+                if (!l.plant) {
+                    return `<div class="land-card"><div class="land-id">#${l.id} ${LAND_LEVELS[l.level]||''}</div><div class="plant-name" style="color:var(--text-muted)">空地</div><div class="land-tags"><span class="tag tag-empty">空闲</span></div></div>`;
+                }
+                const { phase, name: phaseName } = getPlantPhase(l.plant);
+                const matureTime = getMatureTime(l.plant);
+                const remain = matureTime - now;
+                const phaseClass = phase === 6 ? 'phase-mature' : phase === 7 ? 'phase-dead' : 'phase-growing';
+                let tags = '';
+                if (l.plant.dry_num > 0) tags += '<span class="tag tag-water">缺水</span>';
+                if (l.plant.weed_owners && l.plant.weed_owners.length) tags += '<span class="tag tag-weed">草</span>';
+                if (l.plant.insect_owners && l.plant.insect_owners.length) tags += '<span class="tag tag-bug">虫</span>';
+                if (phase === 6) tags += '<span class="tag tag-harvest">可收</span>';
+                if (phase === 7) tags += '<span class="tag tag-dead">枯萎</span>';
+
+                return `<div class="land-card">
+                    <div class="land-id">#${l.id} ${LAND_LEVELS[l.level]||''}</div>
+                    <div class="plant-name">${l.plant.name || '未知'}</div>
+                    <div class="phase ${phaseClass}">${phaseName}</div>
+                    ${phase >= 1 && phase <= 5 && remain > 0 ? `<div class="countdown" data-mature="${matureTime}">${formatCountdown(remain)}</div>` : ''}
+                    <div class="land-tags">${tags}</div>
+                </div>`;
+            }).join('');
+        }
+
+        function startFarmCountdown() {
+            if (farmCountdownTimer) clearInterval(farmCountdownTimer);
+            farmCountdownTimer = setInterval(() => {
+                const now = Math.floor(Date.now() / 1000) + farmTimeOffset;
+                document.querySelectorAll('.countdown[data-mature]').forEach(el => {
+                    const mature = parseInt(el.dataset.mature);
+                    const remain = mature - now;
+                    if (remain <= 0) { el.textContent = '已成熟'; el.style.color = 'var(--success)'; }
+                    else el.textContent = formatCountdown(remain);
+                });
+            }, 1000);
+        }
+
+        async function farmOp(type) {
+            if (!currentAccountId) { toast('请先选择账号', 'error'); return; }
+            const res = await API.post('/api/farm/operate', { opType: type });
+            if (res?.ok) { toast('操作成功', 'success'); setTimeout(loadFarmTab, 1000); }
+            else toast(res?.error || '操作失败', 'error');
+        }
+
+        // --- Bag Tab ---
+        const HIDDEN_BAG_IDS = [1, 1001, 1002, 1101, 1011, 1012, 3001, 3002];
+
+        async function loadBagTab() {
+            if (!currentAccountId) return;
+            try {
+                const items = await API.get('/api/bag');
+                if (!items || !Array.isArray(items)) { document.getElementById('bagGrid').innerHTML = '<p style="color:var(--text-muted)">账号未在线</p>'; return; }
+                const visible = items.filter(i => i.count > 0 && !HIDDEN_BAG_IDS.includes(i.id));
+                if (visible.length === 0) {
+                    document.getElementById('bagGrid').innerHTML = '<p style="color:var(--text-muted)">背包为空</p>';
+                    return;
+                }
+                document.getElementById('bagGrid').innerHTML = visible.map(item => {
+                    const name = item.name || `#${item.id}`;
+                    const isTimeItem = [1011, 1012].includes(item.id);
+                    const countText = isTimeItem ? `${Math.floor(item.count / 3600)}小时` : `x${item.count}`;
+                    return `<div class="bag-item">
+                        <div class="item-name">${name}</div>
+                        <div class="item-count">${countText}</div>
+                        <div class="item-meta">#${item.id}</div>
+                    </div>`;
+                }).join('');
+            } catch(e) {
+                document.getElementById('bagGrid').innerHTML = '<p style="color:var(--text-muted)">加载失败</p>';
+            }
+        }
+
+        // --- Tasks Tab ---
+        async function loadTasksTab() {
+            if (!currentAccountId) return;
+            try {
+                const data = await API.get('/api/tasks');
+                if (!data) { setTaskEmpty(); return; }
+                renderTasks(data);
+            } catch(e) { setTaskEmpty(); }
+        }
+
+        function setTaskEmpty() {
+            document.getElementById('dailyTaskList').innerHTML = '<p style="color:var(--text-muted)">账号未在线</p>';
+            document.getElementById('growthTaskList').innerHTML = '';
+            document.getElementById('activeRewardList').innerHTML = '';
+        }
+
+        function renderTasks(data) {
+            // Daily tasks
+            const daily = data.daily_tasks || [];
+            document.getElementById('dailyTaskList').innerHTML = daily.length === 0
+                ? '<p style="color:var(--text-muted)">暂无任务</p>'
+                : daily.map(renderTaskItem).join('');
+
+            // Growth tasks
+            const growth = data.growth_tasks || [];
+            document.getElementById('growthTaskList').innerHTML = growth.length === 0
+                ? '<p style="color:var(--text-muted)">暂无任务</p>'
+                : growth.map(renderTaskItem).join('');
+
+            // Active rewards
+            const actives = data.actives || [];
+            document.getElementById('activeRewardList').innerHTML = actives.length === 0
+                ? '<p style="color:var(--text-muted)">暂无数据</p>'
+                : actives.map(a => {
+                    const typeName = a.type === 1 ? '日活跃' : '周活跃';
+                    const rewards = (a.rewards || []).map(r => {
+                        const statusText = r.status === 2 ? '可领取' : r.need_progress <= a.progress ? '已领取' : '未达标';
+                        const cls = r.status === 2 ? 'task-done' : r.need_progress <= a.progress ? 'task-pending' : 'task-locked';
+                        return `<div class="task-item">
+                            <div class="task-desc">${typeName} ${r.need_progress}点</div>
+                            <span class="task-badge ${cls}">${statusText}</span>
+                        </div>`;
+                    }).join('');
+                    return `<div style="margin-bottom:0.5rem"><div style="font-size:0.85rem;font-weight:600;margin-bottom:0.25rem">${typeName} (${a.progress}点)</div>${rewards}</div>`;
+                }).join('');
+        }
+
+        function renderTaskItem(task) {
+            const done = task.is_claimed;
+            const canClaim = !task.is_claimed && task.is_unlocked && task.progress >= task.total_progress;
+            const progress = task.total_progress > 0 ? `${task.progress}/${task.total_progress}` : '';
+            let badge;
+            if (done) badge = '<span class="task-badge task-done">已完成</span>';
+            else if (canClaim) badge = '<span class="task-badge task-done">可领取</span>';
+            else if (!task.is_unlocked) badge = '<span class="task-badge task-locked">未解锁</span>';
+            else badge = `<span class="task-badge task-pending">${progress}</span>`;
+            return `<div class="task-item"><div class="task-desc">${task.desc || task.name || '#'+task.id}</div>${badge}</div>`;
+        }
+
+        // Toast
+        function toast(msg, type = 'success') {
+            const container = document.getElementById('toasts');
+            const div = document.createElement('div');
+            div.className = `toast toast-${type}`;
+            div.textContent = msg;
+            container.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
+
+        // Utility
+        function formatUptime(s) {
+            if (s < 60) return s + '秒';
+            if (s < 3600) return Math.floor(s/60) + '分';
+            return Math.floor(s/3600) + '时' + Math.floor((s%3600)/60) + '分';
+        }
+
+        // Init
+        loadAccounts();
+    </script>
+</body>
+</html>

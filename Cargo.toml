@@ -1,0 +1,60 @@
+[package]
+name = "qq-farm-bot"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# Protobuf
+prost = "0.13"
+
+# WebSocket client (game server connection)
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
+futures-util = "0.3"
+
+# HTTP server (admin panel)
+axum = { version = "0.8", features = ["ws", "json"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "fs", "trace"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Crypto
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.9"
+
+# HTTP client (push notifications, QR login)
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+
+# Time
+chrono = { version = "0.4", features = ["serde"] }
+
+# Error handling
+anyhow = "1"
+thiserror = "2"
+
+# QR code generation
+qrcode = "0.14"
+base64 = "0.22"
+
+# Bytes manipulation
+bytes = "1"
+
+# Template engine
+askama = "0.13"
+
+# Unique IDs
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+prost-build = "0.13"
